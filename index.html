@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kunanyi Mountain Run · Prediction Leaderboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Barlow+Condensed:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --gold:#F5C842; --silver:#B0B8C1; --bronze:#C8845A;
+    --bg:#0B0E14; --surface:#131720; --surface2:#1C2230;
+    --border:rgba(255,255,255,0.08); --text:#E8EAED; --muted:#7A8090;
+    --accent:#3BFFA8; --accent2:#FF5C5C;
+  }
+  html, body { height:100%; }
+  body { font-family:'Barlow Condensed',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+  .shell { max-width:1000px; margin:0 auto; padding-bottom:40px; }
+
+  .header { background:var(--surface); border-bottom:1px solid var(--border); padding:16px 24px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  .race-title { font-size:24px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; line-height:1; }
+  .race-sub { font-size:13px; color:var(--muted); letter-spacing:.05em; margin-top:5px; }
+  .header-right { display:flex; align-items:center; gap:10px; }
+  .live-pill { display:none; align-items:center; gap:6px; background:rgba(59,255,168,.1); border:1px solid rgba(59,255,168,.25); color:var(--accent); font-size:11px; font-weight:600; letter-spacing:.1em; text-transform:uppercase; padding:4px 10px; border-radius:20px; }
+  .live-dot { width:6px; height:6px; border-radius:50%; background:var(--accent); animation:pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(.7)} }
+  .cd-badge { display:none; font-family:'DM Mono',monospace; font-size:11px; color:var(--muted); }
+
+  .config { background:var(--surface2); border-bottom:1px solid var(--border); padding:12px 24px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .lbl { font-size:11px; color:var(--muted); letter-spacing:.07em; text-transform:uppercase; white-space:nowrap; }
+  select.inp { background:var(--surface); border:1px solid var(--border); color:var(--text); font-family:'Barlow Condensed',sans-serif; font-size:13px; padding:6px 10px; border-radius:4px; outline:none; cursor:pointer; }
+  .btn { font-family:'Barlow Condensed',sans-serif; font-size:13px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; padding:7px 16px; border-radius:4px; border:none; cursor:pointer; transition:opacity .15s,transform .1s; white-space:nowrap; }
+  .btn:active { transform:scale(.97); }
+  .btn-go { background:var(--accent); color:#000; }
+  .btn-go:hover { opacity:.85; }
+  .btn-stop { background:var(--surface); border:1px solid rgba(255,92,92,.3); color:var(--accent2); display:none; }
+  .btn-stop:hover { background:rgba(255,92,92,.08); }
+
+  .status-bar { padding:9px 24px; font-size:12px; display:none; border-bottom:1px solid transparent; line-height:1.5; }
+  .status-bar.err     { display:block; background:rgba(255,92,92,.08); border-color:rgba(255,92,92,.15); color:#FF9A9A; }
+  .status-bar.ok      { display:block; background:rgba(59,255,168,.06); border-color:rgba(59,255,168,.12); color:rgba(59,255,168,.8); }
+  .status-bar.loading { display:block; background:rgba(255,255,255,.02); border-color:var(--border); color:var(--muted); }
+
+  .table-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; }
+  thead tr { background:var(--surface); border-bottom:1px solid var(--border); }
+  th { font-size:11px; font-weight:600; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); padding:11px 16px; text-align:left; white-space:nowrap; cursor:pointer; user-select:none; transition:color .15s; }
+  th:hover { color:var(--text); }
+  th.sorted { color:var(--accent); }
+  tbody tr { border-bottom:1px solid var(--border); transition:background .15s; }
+  tbody tr:hover { background:rgba(255,255,255,.03); }
+  @keyframes rowFlash { 0%,100%{background:transparent} 50%{background:rgba(59,255,168,.08)} }
+  tbody tr.flash { animation:rowFlash .7s ease; }
+  td { padding:11px 16px; font-size:15px; white-space:nowrap; vertical-align:middle; }
+
+  .col-rank { font-family:'DM Mono',monospace; font-size:13px; width:56px; text-align:center; }
+  .medal { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:50%; font-size:13px; font-weight:700; }
+  .m1 { background:rgba(245,200,66,.18); color:var(--gold); border:1px solid rgba(245,200,66,.4); }
+  .m2 { background:rgba(176,184,193,.12); color:var(--silver); border:1px solid rgba(176,184,193,.3); }
+  .m3 { background:rgba(200,132,90,.12); color:var(--bronze); border:1px solid rgba(200,132,90,.3); }
+  .aname { font-weight:600; font-size:17px; }
+  .abib { font-family:'DM Mono',monospace; font-size:11px; color:var(--muted); margin-top:2px; }
+  .tc { font-family:'DM Mono',monospace; font-size:14px; letter-spacing:.04em; }
+  .tc.dim { color:var(--muted); }
+  .dpill { display:inline-block; font-family:'DM Mono',monospace; font-size:12px; font-weight:500; padding:3px 10px; border-radius:20px; }
+  .dw { background:rgba(59,255,168,.12); color:var(--accent); border:1px solid rgba(59,255,168,.3); }
+  .dc { background:rgba(245,200,66,.1); color:var(--gold); border:1px solid rgba(245,200,66,.25); }
+  .dm { background:rgba(255,255,255,.05); color:var(--muted); border:1px solid var(--border); }
+  .df { background:rgba(255,92,92,.08); color:var(--accent2); border:1px solid rgba(255,92,92,.2); }
+  .seen-chip { font-size:11px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; padding:2px 8px; border-radius:3px; }
+  .seen-fin { background:rgba(59,255,168,.12); color:var(--accent); }
+  .seen-mid { background:rgba(245,200,66,.1); color:var(--gold); }
+  .seen-dns { background:rgba(255,255,255,.05); color:var(--muted); }
+
+  .empty { padding:80px 24px; text-align:center; color:var(--muted); }
+  .empty .icon { font-size:48px; margin-bottom:14px; }
+  .empty p { font-size:16px; line-height:1.9; }
+  .empty strong { color:var(--text); }
+
+  .debug-box { background:var(--surface2); border-top:1px solid var(--border); padding:12px 24px; font-family:'DM Mono',monospace; font-size:11px; color:var(--muted); display:none; white-space:pre-wrap; word-break:break-all; max-height:160px; overflow-y:auto; }
+
+  .footer { background:var(--surface); border-top:1px solid var(--border); padding:12px 24px; display:none; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  .fstats { display:flex; gap:24px; }
+  .stat { text-align:center; }
+  .sv { font-family:'DM Mono',monospace; font-size:16px; font-weight:500; line-height:1; }
+  .sl { font-size:10px; color:var(--muted); letter-spacing:.08em; text-transform:uppercase; margin-top:3px; }
+  .upd { font-family:'DM Mono',monospace; font-size:11px; color:var(--muted); }
+  ::-webkit-scrollbar { width:5px; height:5px; }
+  ::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <div class="header">
+    <div>
+      <div class="race-title">Kunanyi Mountain Run</div>
+      <div class="race-sub" id="race-sub">Prediction leaderboard · Closest predicted time wins</div>
+    </div>
+    <div class="header-right">
+      <div class="live-pill" id="live-pill"><div class="live-dot"></div>LIVE</div>
+      <div class="cd-badge" id="cd-badge">Next: <span id="cd">--</span>s</div>
+    </div>
+  </div>
+
+  <div class="config">
+    <span class="lbl">Refresh every</span>
+    <select class="inp" id="poll-sec">
+      <option value="10">10s</option>
+      <option value="15">15s</option>
+      <option value="30" selected>30s</option>
+      <option value="60">60s</option>
+    </select>
+    <button class="btn btn-go" id="btn-connect" onclick="connect()">▶ Start Live Updates</button>
+    <button class="btn btn-stop" id="btn-stop" onclick="stopPolling()">■ Stop</button>
+  </div>
+
+  <div class="status-bar" id="status-bar"></div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="col-rank sorted" data-key="rank">Rank ↑</th>
+          <th data-key="name">Athlete</th>
+          <th data-key="predicted">Predicted</th>
+          <th data-key="actual">Chip Time</th>
+          <th data-key="diff">Difference</th>
+          <th data-key="seen">Last Seen</th>
+        </tr>
+      </thead>
+      <tbody id="tbody">
+        <tr><td colspan="6"><div class="empty">
+          <div class="icon">🏔</div>
+          <p>Click <strong>▶ Start Live Updates</strong> to pull live results<br>from Barefoot Sports Timing.</p>
+        </div></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="debug-box" id="debug-box"></div>
+
+  <div class="footer" id="footer">
+    <div class="fstats">
+      <div class="stat"><div class="sv" id="s-total">0</div><div class="sl">Athletes</div></div>
+      <div class="stat"><div class="sv" id="s-fin">0</div><div class="sl">Finished</div></div>
+      <div class="stat"><div class="sv" id="s-wait">0</div><div class="sl">On Course</div></div>
+      <div class="stat"><div class="sv" id="s-best">--</div><div class="sl">Best Δ</div></div>
+    </div>
+    <div class="upd">Updated: <span id="upd-t">--</span></div>
+  </div>
+
+</div>
+<script>
+// ─────────────────────────────────────────────────────────
+// SOURCE 1 — Participants page
+//   Columns: 0=Bibno | 1=Participant | 2=Category |
+//            3=Club/Company | 4=Country | 5=Predicted Time | 6=Distance
+//   → Gives us: bib, name, category, predicted time
+//
+// SOURCE 2 — Leaderboard page (live, updates in real time)
+//   Columns: 0=Position | 1=Bibno | 2=Name | 3=(flag) |
+//            4=Country | 5=Last seen | 6=Time | 7=Behind #1 | 8=Expected finish
+//   → Gives us: bib, last seen checkpoint, chip time (when Last seen = Finish)
+//
+// JOIN KEY: bib number
+// ─────────────────────────────────────────────────────────
+
+const PARTICIPANTS_URL = 'https://barefootsport.bbtiming.com/event/1698/participants?round=5558';
+const LEADERBOARD_URL  = 'https://barefootsport.bbtiming.com/event/1698/leaderboard?round=5558';
+
+const PROXIES = [
+  u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
+  u => `https://corsproxy.io/?${encodeURIComponent(u)}`,
+  u => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`,
+  u => `https://thingproxy.freeboard.io/fetch/${u}`
+];
+
+let pollTimer = null, cdTimer = null, cdSec = 30;
+let sortKey = 'rank', sortAsc = true;
+let currentData = [], isRunning = false;
+let participantCache = null; // static — only fetched once
+
+// ── TIME UTILS ──
+function parseSec(v) {
+  if (!v) return null;
+  v = String(v).trim().replace(/\.\d+$/, '').replace(/[^0-9:]/g, '');
+  if (!v) return null;
+  const p = v.split(':').map(Number);
+  if (p.some(isNaN)) return null;
+  if (p.length === 3) return p[0]*3600 + p[1]*60 + p[2];
+  if (p.length === 2) return p[0]*60 + p[1];
+  if (p.length === 1) return p[0];
+  return null;
+}
+function fmtT(s) {
+  if (s === null || s === undefined || isNaN(s)) return '—';
+  const h = Math.floor(s/3600), m = Math.floor((s%3600)/60), sc = Math.floor(s%60);
+  return [h,m,sc].map(x => String(x).padStart(2,'0')).join(':');
+}
+function fmtD(s) {
+  if (s === null || isNaN(s)) return '—';
+  const sign = s >= 0 ? '+' : '-', a = Math.abs(s);
+  if (a < 60) return sign + Math.round(a) + 's';
+  return sign + Math.floor(a/60) + 'm ' + String(Math.round(a%60)).padStart(2,'0') + 's';
+}
+function dcls(a) {
+  if (!isFinite(a)) return 'dm';
+  if (a <= 5)   return 'dw';
+  if (a <= 30)  return 'dc';
+  if (a <= 120) return 'dm';
+  return 'df';
+}
+function medal(r) {
+  if (r===1) return '<span class="medal m1">1</span>';
+  if (r===2) return '<span class="medal m2">2</span>';
+  if (r===3) return '<span class="medal m3">3</span>';
+  return `<span style="font-family:'DM Mono',monospace;font-size:13px;color:var(--muted)">${r}</span>`;
+}
+
+// ── FETCH WITH PROXY FALLBACK ──
+async function fetchHTML(targetUrl) {
+  let errors = [];
+  for (const proxyFn of PROXIES) {
+    const url = proxyFn(targetUrl);
+    try {
+      const res = await fetch(url);
+      if (!res.ok) { errors.push(`${url} → HTTP ${res.status}`); continue; }
+      let text = await res.text();
+      // Some proxies wrap response in JSON
+      if (text.trim().startsWith('{')) {
+        try { const j = JSON.parse(text); text = j.contents || j.body || j.data || text; } catch(e) {}
+      }
+      if (text.includes('<table')) return text;
+      errors.push(`${url} → no table in response`);
+    } catch(e) {
+      errors.push(`${url} → ${e.message}`);
+    }
+  }
+  throw new Error('All proxies failed for:\n' + targetUrl + '\n\n' + errors.join('\n'));
+}
+
+// ── PARSE PARTICIPANTS PAGE ──
+// Returns Map<bib string → { name, cat, predSec, predRaw }>
+function parseParticipants(html) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const map = new Map();
+
+  let table = null;
+  for (const t of doc.querySelectorAll('table')) {
+    if (t.innerHTML.includes('Predicted')) { table = t; break; }
+  }
+  if (!table) throw new Error('Participants table not found in page HTML');
+
+  for (const row of table.querySelectorAll('tr')) {
+    const cells = [...row.querySelectorAll('td')];
+    if (cells.length < 6) continue;
+    const bib  = cells[0].textContent.trim();
+    const name = cells[1].querySelector('a')?.textContent.trim() || cells[1].textContent.trim();
+    const cat  = cells[2].textContent.trim();
+    const pred = cells[5].textContent.trim();
+    if (!bib || !/^\d+$/.test(bib) || !name || name.toLowerCase() === 'participant') continue;
+    map.set(bib, { name, cat, predRaw: pred, predSec: parseSec(pred) });
+  }
+  return map;
+}
+
+// ── PARSE LEADERBOARD PAGE ──
+// Returns Map<bib string → { pos, lastSeen, timeSec, timeRaw, isFinished }>
+function parseLeaderboard(html) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const map = new Map();
+
+  let table = null;
+  for (const t of doc.querySelectorAll('table')) {
+    if (t.innerHTML.includes('Last seen') || t.innerHTML.includes('Behind')) { table = t; break; }
+  }
+  if (!table) throw new Error('Leaderboard table not found in page HTML');
+
+  for (const row of table.querySelectorAll('tr')) {
+    const cells = [...row.querySelectorAll('td')];
+    if (cells.length < 7) continue;
+    const pos      = cells[0].textContent.trim();
+    const bib      = cells[1].textContent.trim();
+    const lastSeen = cells[5].textContent.trim();
+    const timeRaw  = cells[6].textContent.trim();
+    if (!bib || !/^\d+$/.test(bib)) continue;
+    const isFinished = lastSeen.toLowerCase().includes('finish');
+    map.set(bib, {
+      pos:       parseInt(pos) || null,
+      lastSeen,
+      timeRaw,
+      timeSec:   parseSec(timeRaw),
+      isFinished
+    });
+  }
+  return map;
+}
+
+// ── MERGE & RANK ──
+function mergeAndRank(participants, leaderboard) {
+  const athletes = [];
+
+  for (const [bib, p] of participants) {
+    const lb = leaderboard.get(bib) || null;
+    const predSec   = p.predSec;
+    const chipSec   = (lb && lb.isFinished) ? lb.timeSec : null;
+    const diff      = (predSec !== null && chipSec !== null) ? (chipSec - predSec) : null;
+    const absDiff   = diff !== null ? Math.abs(diff) : Infinity;
+
+    athletes.push({
+      bib,
+      name:       p.name,
+      cat:        p.cat,
+      predSec,
+      predRaw:    p.predRaw,
+      chipSec,
+      timeRaw:    lb ? lb.timeRaw : null,
+      lastSeen:   lb ? lb.lastSeen : 'Not started',
+      isFinished: lb ? lb.isFinished : false,
+      _diff: diff,
+      _absDiff: absDiff,
+      _lbPos: lb ? lb.pos : null
+    });
+  }
+
+  // Finished athletes ranked by closest prediction; unfinished at bottom unranked
+  const finished = athletes.filter(a => a.isFinished && a.predSec !== null);
+  const rest     = athletes.filter(a => !a.isFinished || a.predSec === null);
+  finished.sort((a,b) => a._absDiff - b._absDiff);
+  finished.forEach((a,i) => a._rank = i + 1);
+  rest.forEach(a => a._rank = null);
+
+  return [...finished, ...rest];
+}
+
+// ── MAIN FETCH CYCLE ──
+async function fetchAndRender() {
+  showStatus('Fetching live data…', 'loading');
+  try {
+    // Participants are static — cache after first successful load
+    if (!participantCache) {
+      showStatus('Loading athlete list…', 'loading');
+      const pHtml = await fetchHTML(PARTICIPANTS_URL);
+      participantCache = parseParticipants(pHtml);
+      if (participantCache.size === 0) throw new Error('Parsed 0 participants from page');
+    }
+
+    // Leaderboard is live — always fetch fresh
+    const lbHtml    = await fetchHTML(LEADERBOARD_URL);
+    const leaderboard = parseLeaderboard(lbHtml);
+
+    if (leaderboard.size === 0) {
+      // Race may not have started yet — still show participants with no times
+    }
+
+    const merged = mergeAndRank(participantCache, leaderboard);
+    if (!merged.length) throw new Error('No athletes after merge. Participants: ' + participantCache.size + ', Leaderboard: ' + leaderboard.size);
+
+    render(merged);
+    document.getElementById('live-pill').style.display = 'flex';
+    document.getElementById('debug-box').style.display = 'none';
+    document.getElementById('race-sub').textContent = 'Live · Round 5558 · Closest predicted time wins';
+    const finCount = merged.filter(a => a.isFinished).length;
+    showStatus(`Updated · ${merged.length} athletes · ${finCount} finished`, 'ok');
+
+  } catch(e) {
+    // If participants failed, clear cache so it retries next tick
+    if (e.message.includes('participants') || e.message.includes('Participants')) participantCache = null;
+    showStatus('Error: ' + e.message, 'err');
+    document.getElementById('debug-box').style.display = 'block';
+    document.getElementById('debug-box').textContent = e.message;
+  }
+}
+
+// ── RENDER ──
+function render(data) {
+  currentData = data;
+  const tbody = document.getElementById('tbody');
+  const prev  = {};
+  tbody.querySelectorAll('tr[data-bib]').forEach(r => prev[r.dataset.bib] = r.dataset.rank);
+
+  if (!data.length) {
+    tbody.innerHTML = '<tr><td colspan="6"><div class="empty"><div class="icon">🏔</div><p>No results yet.</p></div></td></tr>';
+    return;
+  }
+
+  let sorted = [...data];
+  sorted.sort((a,b) => {
+    let av, bv;
+    if      (sortKey==='rank')      { av=a._rank??9999;    bv=b._rank??9999; }
+    else if (sortKey==='name')      { av=(a.name||'').toLowerCase(); bv=(b.name||'').toLowerCase(); }
+    else if (sortKey==='predicted') { av=a.predSec??999999; bv=b.predSec??999999; }
+    else if (sortKey==='actual')    { av=a.chipSec??999999; bv=b.chipSec??999999; }
+    else if (sortKey==='diff')      { av=a._absDiff;       bv=b._absDiff; }
+    else if (sortKey==='seen')      { av=a.isFinished?0:1; bv=b.isFinished?0:1; }
+    if (av < bv) return sortAsc ? -1 : 1;
+    if (av > bv) return sortAsc ?  1 : -1;
+    return 0;
+  });
+
+  tbody.innerHTML = sorted.map(a => {
+    const changed  = prev[a.bib] && prev[a.bib] !== String(a._rank);
+    const rankCell = a._rank ? medal(a._rank) : '<span style="color:var(--muted)">—</span>';
+    const seenCls  = a.isFinished ? 'seen-fin'
+                   : (a.lastSeen && a.lastSeen !== 'Not started') ? 'seen-mid'
+                   : 'seen-dns';
+    return `<tr data-bib="${a.bib}" data-rank="${a._rank}" class="${changed?'flash':''}">
+      <td class="col-rank">${rankCell}</td>
+      <td>
+        <div class="aname">${a.name}</div>
+        <div class="abib">BIB #${a.bib}${a.cat ? ' · ' + a.cat : ''}</div>
+      </td>
+      <td class="tc dim">${a.predSec !== null ? fmtT(a.predSec) : '<span style="color:var(--muted)">—</span>'}</td>
+      <td class="tc">${a.chipSec !== null ? fmtT(a.chipSec) : '<span style="color:var(--muted);font-size:12px">waiting</span>'}</td>
+      <td>${a._diff !== null
+        ? `<span class="dpill ${dcls(a._absDiff)}">${fmtD(a._diff)}</span>`
+        : '<span style="color:var(--muted);font-family:\'DM Mono\',monospace;font-size:12px">—</span>'}</td>
+      <td><span class="seen-chip ${seenCls}">${a.lastSeen}</span></td>
+    </tr>`;
+  }).join('');
+
+  const finished = data.filter(a => a.isFinished).length;
+  const onCourse = data.filter(a => !a.isFinished).length;
+  const best     = data.reduce((m,a) => a._absDiff < m ? a._absDiff : m, Infinity);
+  document.getElementById('s-total').textContent  = data.length;
+  document.getElementById('s-fin').textContent    = finished;
+  document.getElementById('s-wait').textContent   = onCourse;
+  document.getElementById('s-best').textContent   = isFinite(best) ? fmtD(best).replace('+','') : '--';
+  document.getElementById('upd-t').textContent    = new Date().toLocaleTimeString();
+  document.getElementById('footer').style.display = 'flex';
+}
+
+// ── STATUS ──
+function showStatus(msg, type) {
+  const b = document.getElementById('status-bar');
+  b.textContent = msg;
+  b.className = 'status-bar ' + type;
+  if (type === 'ok') setTimeout(() => b.className = 'status-bar', 3000);
+}
+
+// ── SORT ──
+document.querySelectorAll('th[data-key]').forEach(th => {
+  th.onclick = () => {
+    const k = th.dataset.key;
+    if (sortKey===k) sortAsc=!sortAsc; else { sortKey=k; sortAsc=true; }
+    document.querySelectorAll('th').forEach(t => {
+      t.classList.remove('sorted');
+      t.textContent = t.textContent.replace(/ [↑↓]$/, '');
+    });
+    th.classList.add('sorted');
+    th.textContent += ' ' + (sortAsc ? '↑' : '↓');
+    if (currentData.length) render(currentData);
+  };
+});
+
+// ── COUNTDOWN ──
+function startCountdown(s) {
+  clearInterval(cdTimer); cdSec = s;
+  document.getElementById('cd').textContent = cdSec;
+  document.getElementById('cd-badge').style.display = 'block';
+  cdTimer = setInterval(() => {
+    cdSec--;
+    if (cdSec <= 0) cdSec = parseInt(document.getElementById('poll-sec').value);
+    document.getElementById('cd').textContent = cdSec;
+  }, 1000);
+}
+
+// ── CONNECT / STOP ──
+function connect() {
+  if (isRunning) return;
+  isRunning = true;
+  document.getElementById('btn-connect').style.display = 'none';
+  document.getElementById('btn-stop').style.display    = 'inline-block';
+  const interval = parseInt(document.getElementById('poll-sec').value) * 1000;
+  fetchAndRender();
+  pollTimer = setInterval(fetchAndRender, interval);
+  startCountdown(interval / 1000);
+}
+
+function stopPolling() {
+  isRunning = false;
+  clearInterval(pollTimer); clearInterval(cdTimer);
+  document.getElementById('live-pill').style.display   = 'none';
+  document.getElementById('cd-badge').style.display    = 'none';
+  document.getElementById('btn-connect').style.display = 'inline-block';
+  document.getElementById('btn-stop').style.display    = 'none';
+  document.getElementById('status-bar').className      = 'status-bar';
+}
+</script>
+</body>
+</html>
